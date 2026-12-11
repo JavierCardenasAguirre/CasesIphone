@@ -1734,7 +1734,6 @@ function addToCart(productId, options = {}) {
         cart.push({
             id: product.id,
             name: product.name,
-            price: finalPrice,  // ✅ USA EL PRECIO QUE TENGA
             image: product.image,
             color: color,
             iphoneModel: iphoneModel,
@@ -2627,10 +2626,6 @@ function openProductModal(productId) {
     body.querySelector('#pmBuyWompi').addEventListener('click', function () {
         payWithWompi([{
             id: product.id,
-            name: product.name,
-            price: product.price,
-            color: modalState.color,
-            iphoneModel: modalState.iphoneModel,
             quantity: modalState.quantity
         }]);
     });
@@ -2917,36 +2912,44 @@ async function payWithWompi(items) {
         showToast('⚠️ Wompi aún no está configurado. Agrega tu llave pública en js/wompi-config.js');
         return;
     }
-    const validItems = items.filter(it => it.price && it.price > 0);
-    if (!validItems.length) {
-        showToast('⚠️ Este producto requiere consultar precio por WhatsApp');
+
+    const payloadItems = (Array.isArray(items) ? items : [])
+        .map(it => ({ id: Number(it.id), quantity: Number(it.quantity || 1) }))
+        .filter(it => Number.isInteger(it.id) && Number.isInteger(it.quantity) && it.quantity > 0);
+
+    if (!payloadItems.length) {
+        showToast('⚠️ Carrito inválido. Agrega productos nuevamente.');
         return;
     }
-    const totalCOP = validItems.reduce((sum, it) => sum + it.price * (it.quantity || 1), 0);
-    const amountInCents = Math.round(totalCOP * 100);
-    const currency = cfg.currency || 'COP';
-    const reference = 'PINKCASES-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8).toUpperCase();
-    let signature = null;
+
+    let checkoutData;
     try {
-        signature = await generateWompiSignature(reference, amountInCents, currency);
+        const res = await fetch('/api/wompi-checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: payloadItems })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data && data.error ? data.error : 'No se pudo validar la compra en el servidor.');
+        }
+        checkoutData = data;
     } catch (err) {
         console.error(err);
-        showToast('⚠️ Error al generar la firma segura. Intenta de nuevo.');
+        showToast('⚠️ ' + (err.message || 'No se pudo validar la compra en el servidor.'));
         return;
     }
-    if (!signature) {
-        showToast('⚠️ Falta configurar la firma de integridad de Wompi.');
-        return;
-    }
+
     const openWidget = () => {
         const checkout = new WidgetCheckout({
-            currency: currency,
-            amountInCents: amountInCents,
-            reference: reference,
+            currency: checkoutData.currency,
+            amountInCents: checkoutData.amountInCents,
+            reference: checkoutData.reference,
             publicKey: cfg.publicKey,
-            signature: { integrity: signature },
+            signature: { integrity: checkoutData.signature },
             redirectUrl: cfg.redirectUrl || window.location.href
         });
+
         checkout.open(function (result) {
             const tx = result.transaction;
             if (tx && tx.status === 'APPROVED') {
@@ -2959,6 +2962,7 @@ async function payWithWompi(items) {
             }
         });
     };
+
     if (typeof WidgetCheckout === 'undefined') {
         const s = document.createElement('script');
         s.src = 'https://checkout.wompi.co/widget.js';
