@@ -1819,12 +1819,10 @@ function initMap() {
     const map = L.map(mapElement, {
         center: [4.6010, -74.0840],
         zoom: 15,
-        zoomControl: false,
-        attributionControl: false
+        zoomControl: false
     });
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, &copy; CartoDB',
-        subdomains: 'abcd',
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
         maxZoom: 19,
         minZoom: 3
     }).addTo(map);
