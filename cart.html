@@ -407,16 +407,20 @@
             row.className = 'cart-item';
             row.dataset.index = String(index);
 
+            const safeName = typeof lineItem.name === 'string' && lineItem.name.trim()
+                ? lineItem.name.trim()
+                : 'Producto';
+
             const image = document.createElement('img');
             image.className = 'cart-item-image';
-            image.alt = item.name;
+            image.alt = safeName;
             image.src = item.image || CART_PLACEHOLDER;
             image.addEventListener('error', () => { image.src = CART_PLACEHOLDER; });
 
             const info = document.createElement('div');
             info.className = 'cart-item-info';
             const title = document.createElement('h3');
-            title.textContent = item.name;
+            title.textContent = safeName;
             info.appendChild(title);
 
             if (item.color || item.iphoneModel) {
